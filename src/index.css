@@ -1,1 +1,82 @@
 @import "tailwindcss";
+
+:root {
+  --bg-page: #F6F7F5;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F4F1;
+  --bg-control: #EEF1EC;
+  --bg-hover: #F8FAF8;
+  --border: #E0E4DF;
+  --border-strong: #D5DBD3;
+  --text-primary: #232624;
+  --text-muted: #6C736E;
+  --accent: #4A7C6A;
+  --accent-hover: #3D6959;
+  --accent-text: #FFFFFF;
+  --accent-soft: #EDF4F1;
+  --accent-soft-border: #BDD5CB;
+  --accent-soft-text: #2F584A;
+  --danger: #C45C52;
+  --danger-soft: #FAF0EF;
+  --danger-border: #E5BEB9;
+  --bar-main: #4A7C6A;
+  --bar-sub: #84AE9E;
+  --bar-muted: #C9DBD4;
+  --suit-man: #B5453C;
+  --suit-pin: #355F8C;
+  --suit-sou: #357350;
+  --suit-honor: #4A4E4B;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  border-radius: 3px;
+  background-color: #FDFCFA;
+  border: 1px solid #D6D2C8;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1);
+  line-height: 1;
+  user-select: none;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.tile-chip-sm {
+  width: 22px;
+  height: 28px;
+}
+
+.tile-chip-num {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  margin-bottom: 1px;
+}
+
+.tile-chip-suit {
+  font-size: 12px;
+  font-weight: 700;
+  transform: scale(0.84);
+  line-height: 1;
+}
+
+.tile-chip-honor {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}

@@ -57,31 +57,31 @@ export function createSuitRange(
  */
 export const TILE_PRESETS: { label: string; tiles: () => TileType[] }[] = [
   {
-    label: '筒子 1〜4 (例: 1pと3pの筋分析など)',
+    label: '筒子 1-4 (4種)',
     tiles: () => createSuitRange('pin', 1, 4),
   },
   {
-    label: '筒子 1〜3 (3種)',
+    label: '筒子 1-3 (3種)',
     tiles: () => createSuitRange('pin', 1, 3),
   },
   {
-    label: '筒子 1〜5 (筋・周辺)',
+    label: '筒子 1-5 (5種)',
     tiles: () => createSuitRange('pin', 1, 5),
   },
   {
-    label: '萬子 1〜3 (3種)',
+    label: '萬子 1-3 (3種)',
     tiles: () => createSuitRange('man', 1, 3),
   },
   {
-    label: '萬子 1〜4 (4種)',
+    label: '萬子 1-4 (4種)',
     tiles: () => createSuitRange('man', 1, 4),
   },
   {
-    label: '索子 1〜4 (4種)',
+    label: '索子 1-4 (4種)',
     tiles: () => createSuitRange('sou', 1, 4),
   },
   {
-    label: '全筒子 1〜9 (9種)',
+    label: '筒子 1-9 (9種)',
     tiles: () => createSuitRange('pin', 1, 9),
   },
 ];

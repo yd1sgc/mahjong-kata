@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { TileType, TileSuit } from '../types';
 import { TILE_PRESETS, createTile } from '../lib/tiles';
-import { Sliders, Plus, Trash2 } from 'lucide-react';
+import { X, Plus, Minus } from 'lucide-react';
+import { TileChip } from './TileChip';
 
 interface InputPanelProps {
   tiles: TileType[];
@@ -11,6 +12,12 @@ interface InputPanelProps {
   onResetPreset: (presetIndex: number) => void;
 }
 
+const SUIT_ADD_ROWS: { suit: TileSuit; suffix: string }[] = [
+  { suit: 'pin', suffix: 'p' },
+  { suit: 'man', suffix: 'm' },
+  { suit: 'sou', suffix: 's' },
+];
+
 export const InputPanel: React.FC<InputPanelProps> = ({
   tiles,
   handSize,
@@ -18,9 +25,9 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   onHandSizeChange,
   onResetPreset,
 }) => {
+  const [showAddTiles, setShowAddTiles] = useState(false);
   const totalTilesInWall = tiles.reduce((acc, t) => acc + t.count, 0);
 
-  // 牌の枚数を変更
   const handleCountChange = (index: number, delta: number) => {
     const updated = [...tiles];
     const newCount = Math.max(0, Math.min(4, updated[index].count + delta));
@@ -28,13 +35,11 @@ export const InputPanel: React.FC<InputPanelProps> = ({
     onTilesChange(updated);
   };
 
-  // 牌を削除
   const handleRemoveTile = (index: number) => {
     const updated = tiles.filter((_, i) => i !== index);
     onTilesChange(updated);
   };
 
-  // 新規牌を追加
   const handleAddTile = (suit: TileSuit, num: number) => {
     const id = suit === 'honor' ? `${num}z` : `${num}${suit[0]}`;
     if (tiles.some((t) => t.id === id)) return;
@@ -43,168 +48,173 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   };
 
   return (
-    <div className="bg-gray-900/60 border border-gray-800 rounded-2xl p-6 shadow-xl backdrop-blur">
-      <div className="flex items-center justify-between pb-4 border-b border-gray-800/80 mb-5">
-        <div className="flex items-center gap-2">
-          <Sliders className="w-5 h-5 text-emerald-400" />
-          <h2 className="text-base font-semibold text-white">入力パラメータ設定</h2>
+    <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded p-4 space-y-4">
+      {/* プリセット */}
+      <div>
+        <label
+          htmlFor="static-preset-select"
+          className="block text-xs font-medium text-[var(--text-muted)] mb-1.5"
+        >
+          プリセット
+        </label>
+        <select
+          id="static-preset-select"
+          className="w-full text-xs bg-[var(--bg-control)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded px-2.5 py-1.5 focus:outline-none focus:border-[var(--accent)]"
+          onChange={(e) => onResetPreset(Number(e.target.value))}
+          defaultValue={0}
+        >
+          {TILE_PRESETS.map((p, i) => (
+            <option key={i} value={i}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* 手牌枚数 N */}
+      <div className="pt-3.5 border-t border-[var(--border)] space-y-2">
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-[var(--text-muted)]">
+            手牌枚数 <strong className="font-mono font-bold text-[var(--text-primary)] tabular-nums">N = {handSize}</strong>
+          </span>
+          <span className="font-mono text-[var(--text-muted)] tabular-nums">
+            山 {totalTilesInWall}枚
+          </span>
         </div>
 
-        {/* プリセット選択 */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400">プリセット:</span>
-          <select
-            className="text-xs bg-gray-800 border border-gray-700 text-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500"
-            onChange={(e) => onResetPreset(Number(e.target.value))}
-            defaultValue={0}
-          >
-            {TILE_PRESETS.map((p, i) => (
-              <option key={i} value={i}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+        <input
+          type="range"
+          min={1}
+          max={Math.max(1, Math.min(14, totalTilesInWall))}
+          value={Math.min(handSize, Math.max(1, totalTilesInWall))}
+          onChange={(e) => onHandSizeChange(Number(e.target.value))}
+          disabled={totalTilesInWall === 0}
+          className="w-full accent-[var(--accent)] cursor-pointer h-1.5 bg-[var(--bg-subtle)] rounded"
+        />
+
+        <div className="flex flex-wrap gap-1">
+          {[3, 4, 5, 7, 10, 13, 14].map((size) => {
+            const active = handSize === size;
+            const disabled = size > totalTilesInWall;
+            return (
+              <button
+                key={size}
+                type="button"
+                onClick={() => onHandSizeChange(size)}
+                disabled={disabled}
+                className={`px-2.5 py-1 text-xs font-mono font-semibold tabular-nums rounded border transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  active
+                    ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                    : 'bg-[var(--bg-control)] border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--accent-soft-border)]'
+                }`}
+              >
+                {size}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="space-y-6">
-        {/* 手牌枚数 N の指定 */}
-        <div>
-          <div className="flex justify-between items-center mb-2">
-            <label className="text-xs font-medium text-gray-300">
-              作成する手牌の枚数 <span className="text-emerald-400 font-mono text-sm font-bold">N = {handSize}枚</span>
-            </label>
-            <span className="text-xs text-gray-400">
-              山総数: <strong className="text-gray-200 font-mono">{totalTilesInWall}</strong> 枚
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              min={1}
-              max={Math.min(14, totalTilesInWall || 14)}
-              value={handSize}
-              onChange={(e) => onHandSizeChange(Number(e.target.value))}
-              className="w-full accent-emerald-500 cursor-pointer h-2 bg-gray-800 rounded-lg"
-            />
-            <div className="flex gap-1">
-              {[3, 4, 5, 7, 10, 13, 14].map((size) => (
-                <button
-                  key={size}
-                  onClick={() => onHandSizeChange(size)}
-                  disabled={size > totalTilesInWall}
-                  className={`text-xs px-2.5 py-1 rounded-md transition ${
-                    handSize === size
-                      ? 'bg-emerald-500 text-white font-bold'
-                      : 'bg-gray-800 hover:bg-gray-700 text-gray-300 disabled:opacity-30 disabled:cursor-not-allowed'
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* 対象牌と残枚数 */}
+      <div className="pt-3.5 border-t border-[var(--border)] space-y-2">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-medium text-[var(--text-muted)]">
+            対象牌と残枚数
+          </span>
+          <span className="font-mono text-[var(--text-muted)] tabular-nums">
+            {tiles.length}種
+          </span>
         </div>
 
-        {/* 牌の種類と各残枚数の設定 */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <label className="text-xs font-medium text-gray-300">
-              分析対象の牌種 <span className="text-gray-400 font-normal">（残枚数 0〜4枚 を調整可能）</span>
-            </label>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-400">計 {tiles.length} 種類</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {tiles.map((tile, idx) => (
+            <div
+              key={tile.id}
+              className={`px-2 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] flex items-center justify-between gap-1 ${
+                tile.count === 0 ? 'opacity-50' : ''
+              }`}
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <TileChip suit={tile.suit} num={tile.number} size="sm" />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveTile(idx)}
+                  aria-label={`${tile.label}を削除`}
+                  className="text-[var(--text-muted)] hover:text-[var(--danger)] p-0.5 transition cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleCountChange(idx, -1)}
+                  disabled={tile.count <= 0}
+                  aria-label={`${tile.label}を減らす`}
+                  className="w-5 h-5 rounded-[3px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--accent)] disabled:opacity-30 flex items-center justify-center text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                >
+                  -
+                </button>
+                <span className="font-mono text-xs font-bold tabular-nums w-3 text-center text-[var(--text-primary)]">
+                  {tile.count}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCountChange(idx, 1)}
+                  disabled={tile.count >= 4}
+                  aria-label={`${tile.label}を増やす`}
+                  className="w-5 h-5 rounded-[3px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--accent)] disabled:opacity-30 flex items-center justify-center text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                >
+                  +
+                </button>
+              </div>
             </div>
-          </div>
+          ))}
+        </div>
+      </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
-            {tiles.map((tile, idx) => (
-              <div
-                key={tile.id}
-                className={`p-2.5 rounded-xl border transition ${
-                  tile.count === 0
-                    ? 'bg-gray-900/40 border-gray-800/50 opacity-50'
-                    : 'bg-gray-800/70 border-gray-700/80 hover:border-gray-600'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-2xl leading-none select-none">{tile.emoji}</span>
-                    <span className="text-xs font-bold text-gray-200">{tile.label}</span>
-                  </div>
-                  <button
-                    onClick={() => handleRemoveTile(idx)}
-                    title="牌を削除"
-                    className="text-gray-400 hover:text-rose-400 p-0.5 rounded transition"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
+      {/* 牌を追加（折りたたみ） */}
+      <div className="pt-3 border-t border-[var(--border)]">
+        <button
+          type="button"
+          onClick={() => setShowAddTiles((prev) => !prev)}
+          className="w-full flex items-center justify-between text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1">
+            {showAddTiles ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            牌を追加
+          </span>
+          <span className="font-mono">{showAddTiles ? '閉じる' : '開く'}</span>
+        </button>
 
-                <div className="flex items-center justify-between bg-gray-900/60 rounded-lg p-1 border border-gray-800">
-                  <button
-                    onClick={() => handleCountChange(idx, -1)}
-                    disabled={tile.count <= 0}
-                    className="w-6 h-6 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 disabled:opacity-20 flex items-center justify-center text-xs font-bold transition"
-                  >
-                    -
-                  </button>
-                  <span
-                    className={`font-mono text-xs font-bold ${
-                      tile.count === 4
-                        ? 'text-emerald-400'
-                        : tile.count === 0
-                        ? 'text-rose-400'
-                        : 'text-amber-400'
-                    }`}
-                  >
-                    {tile.count}枚
-                  </span>
-                  <button
-                    onClick={() => handleCountChange(idx, 1)}
-                    disabled={tile.count >= 4}
-                    className="w-6 h-6 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 disabled:opacity-20 flex items-center justify-center text-xs font-bold transition"
-                  >
-                    +
-                  </button>
-                </div>
+        {showAddTiles && (
+          <div className="mt-2.5 space-y-1.5">
+            {SUIT_ADD_ROWS.map(({ suit, suffix }) => (
+              <div key={suit} className="grid grid-cols-9 gap-1">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+                  const id = `${n}${suffix}`;
+                  const exists = tiles.some((t) => t.id === id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={exists}
+                      onClick={() => handleAddTile(suit, n)}
+                      className={`py-1 text-xs font-mono rounded-[3px] border transition ${
+                        exists
+                          ? 'bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-muted)] opacity-35 cursor-default'
+                          : 'bg-[var(--bg-control)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent-soft-border)] cursor-pointer'
+                      }`}
+                    >
+                      {n}{suffix}
+                    </button>
+                  );
+                })}
               </div>
             ))}
           </div>
-
-          {/* クイック牌追加ボタンバー */}
-          <div className="mt-4 pt-3 border-t border-gray-800/80 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-400 flex items-center gap-1">
-              <Plus className="w-3 h-3 text-emerald-400" /> 牌を追加:
-            </span>
-            <div className="flex flex-wrap gap-1">
-              {['pin', 'man', 'sou'].map((s) => (
-                <div key={s} className="flex gap-0.5 bg-gray-800/40 p-1 rounded-lg border border-gray-800">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
-                    const id = `${n}${s[0]}`;
-                    const exists = tiles.some((t) => t.id === id);
-                    return (
-                      <button
-                        key={id}
-                        disabled={exists}
-                        onClick={() => handleAddTile(s as TileSuit, n)}
-                        className={`text-xs px-1.5 py-0.5 rounded transition ${
-                          exists
-                            ? 'text-gray-400 opacity-40 cursor-default'
-                            : 'hover:bg-gray-700 text-gray-300'
-                        }`}
-                      >
-                        {n}
-                        {s === 'pin' ? 'p' : s === 'man' ? 'm' : 's'}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { TileType, FilterCriteria, TedashiParams } from './types';
 import { TILE_PRESETS } from './lib/tiles';
 import { analyzeMahjongHand, filterAndRecalculate } from './lib/analyzer';
@@ -19,6 +19,7 @@ export default function App() {
   // 1. 牌姿網羅モード用パラメータ
   const [tiles, setTiles] = useState<TileType[]>(() => TILE_PRESETS[0].tiles());
   const [handSize, setHandSize] = useState<number>(4);
+  const [staticView, setStaticView] = useState<'shapes' | 'groups'>('shapes');
 
   // 2. フィルター条件
   const [filterCriteria, setFilterCriteria] = useState<FilterCriteria>({
@@ -55,13 +56,25 @@ export default function App() {
     const preset = TILE_PRESETS[index];
     if (preset) {
       const newTiles = preset.tiles();
+      const newTotal = newTiles.reduce((acc, t) => acc + t.count, 0);
       setTiles(newTiles);
+      if (newTotal > 0 && handSize > newTotal) {
+        setHandSize(newTotal);
+      }
       setFilterCriteria({
         requiredTags: [],
         excludedTags: [],
         includeTileIds: [],
         excludeTileIds: [],
       });
+    }
+  };
+
+  const handleTilesChange = (nextTiles: TileType[]) => {
+    setTiles(nextTiles);
+    const nextTotal = nextTiles.reduce((acc, t) => acc + t.count, 0);
+    if (nextTotal > 0 && handSize > nextTotal) {
+      setHandSize(nextTotal);
     }
   };
 
@@ -76,60 +89,66 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
-      {/* ヘッダー */}
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] flex flex-col font-sans selection:bg-[var(--accent)] selection:text-[var(--accent-text)]">
       <Header mode={mode} onModeChange={setMode} />
 
-      {/* メインコンテンツ */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-5">
         {mode === 'static' ? (
-          <>
-            {/* 入力パラメータ設定パネル */}
-            <InputPanel
-              tiles={tiles}
-              handSize={handSize}
-              onTilesChange={setTiles}
-              onHandSizeChange={setHandSize}
-              onResetPreset={handleResetPreset}
-            />
+          <div className="flex flex-col lg:flex-row gap-5 items-start">
+            <aside className="w-full lg:w-[332px] shrink-0 space-y-4">
+              <InputPanel
+                tiles={tiles}
+                handSize={handSize}
+                onTilesChange={handleTilesChange}
+                onHandSizeChange={setHandSize}
+                onResetPreset={handleResetPreset}
+              />
 
-            {/* 概要カード（総数・生存数・生存率） */}
-            <SummaryCard
-              result={analysisResult}
-              filteredTotalCombinations={filteredTotalCombinations}
-              filteredShapesCount={filteredShapes.length}
-              filterCriteria={filterCriteria}
-            />
+              <FilterPanel
+                tiles={tiles}
+                allTags={analysisResult.allTags}
+                criteria={filterCriteria}
+                onCriteriaChange={setFilterCriteria}
+              />
+            </aside>
 
-            {/* 消去法・絞り込みフィルターパネル */}
-            <FilterPanel
-              tiles={tiles}
-              allTags={analysisResult.allTags}
-              criteria={filterCriteria}
-              onCriteriaChange={setFilterCriteria}
-            />
+            <section className="flex-1 min-w-0 w-full space-y-4">
+              <SummaryCard
+                result={analysisResult}
+                filteredTotalCombinations={filteredTotalCombinations}
+                filteredShapesCount={filteredShapes.length}
+                filterCriteria={filterCriteria}
+              />
 
-            {/* 出現確率分布グラフ (Recharts) */}
-            <ProbabilityChart
-              groups={filteredGroups}
-              shapes={filteredShapes}
-            />
+              <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded p-4 space-y-4">
+                <ProbabilityChart
+                  tiles={analysisResult.params.tiles}
+                  groups={filteredGroups}
+                  shapes={filteredShapes}
+                  viewMode={staticView}
+                  onViewModeChange={setStaticView}
+                />
 
-            {/* パターン一覧テーブル */}
-            <PatternTable
-              groups={filteredGroups}
-              shapes={filteredShapes}
-            />
-          </>
+                <PatternTable
+                  tiles={analysisResult.params.tiles}
+                  groups={filteredGroups}
+                  shapes={filteredShapes}
+                  viewMode={staticView}
+                />
+              </div>
+            </section>
+          </div>
         ) : (
-          <>
-            <TedashiInputPanel
-              params={tedashiParams}
-              onChange={handleTedashiParamsChange}
-            />
+          <div className="flex flex-col lg:flex-row gap-5 items-start">
+            <aside className="w-full lg:w-[332px] shrink-0">
+              <TedashiInputPanel
+                params={tedashiParams}
+                onChange={handleTedashiParamsChange}
+              />
+            </aside>
 
             {tedashiResult && (
-              <>
+              <section className="flex-1 min-w-0 w-full space-y-4">
                 <TedashiWaitChart
                   result={tedashiResult}
                   selectedWaitKey={selectedWaitKey}
@@ -141,19 +160,11 @@ export default function App() {
                   selectedWaitKey={selectedWaitKey}
                   onClearWaitKey={() => setSelectedWaitKey(null)}
                 />
-              </>
+              </section>
             )}
-          </>
+          </div>
         )}
       </main>
-
-      {/* フッター */}
-      <footer className="border-t border-gray-800/80 py-6 text-center text-xs text-gray-400">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>麻雀形 - 牌姿組合せ確率 & 手出し読み分析 SPA</span>
-          <span className="font-mono text-gray-400">Powered by Vite + React + Recharts</span>
-        </div>
-      </footer>
     </div>
   );
 }

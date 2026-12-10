@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { TedashiAnalysisResult } from '../../types';
-import { Table, Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { TileSequenceFromCounts, WaitChips } from '../TileChip';
 
 interface TedashiRouteTableProps {
   result: TedashiAnalysisResult;
@@ -39,61 +40,65 @@ export const TedashiRouteTable: React.FC<TedashiRouteTableProps> = ({
   const visibleRoutes = filteredRoutes.slice(0, limit);
 
   return (
-    <div className="bg-gray-900/60 border border-gray-800 rounded-2xl p-6 shadow-xl backdrop-blur">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-800/80 mb-5">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border)]">
         <div className="flex flex-wrap items-center gap-2">
-          <Table className="w-5 h-5 text-emerald-400" />
-          <h3 className="text-base font-semibold text-white">最終形・遷移ルート一覧</h3>
-          <span className="text-xs text-gray-400">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            遷移ルート一覧
+          </h2>
+          <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
             ({filteredRoutes.length.toLocaleString()}件)
           </span>
           {selectedWaitKey !== null && (
             <button
               type="button"
               onClick={onClearWaitKey}
-              className="text-xs flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/50 text-blue-200 hover:bg-blue-500/30 transition"
+              className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-soft-border)] text-[var(--accent-soft-text)] cursor-pointer"
             >
-              <span>絞り込み: {selectedWaitKey === 'completed' ? '完成' : `${selectedWaitKey}${suffix}待ち`}</span>
+              <span>
+                {selectedWaitKey === 'completed'
+                  ? '完成'
+                  : `${selectedWaitKey}${suffix}待ち`}
+              </span>
               <X className="w-3 h-3" />
             </button>
           )}
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchText}
-            onChange={(e) => {
-              setSearchText(e.target.value);
-              setLimit(50);
-            }}
-            placeholder="牌姿・待ちで検索 (例: 2233345, 3-6)"
-            className="w-full bg-gray-800/80 border border-gray-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-emerald-500"
-          />
-        </div>
+        <input
+          type="text"
+          value={searchText}
+          onChange={(e) => {
+            setSearchText(e.target.value);
+            setLimit(50);
+          }}
+          placeholder="牌姿・待ちで検索"
+          className="w-full sm:w-52 bg-[var(--bg-subtle)] border border-[var(--border)] rounded px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+        />
       </div>
 
       {visibleRoutes.length === 0 ? (
-        <div className="py-12 text-center text-sm text-gray-500">
+        <div className="py-10 text-center text-xs text-[var(--text-muted)]">
           該当する遷移ルートがありません
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-gray-800 text-gray-400">
-                <th className="py-3 px-3">#</th>
-                <th className="py-3 px-3">遷移ルート</th>
-                <th className="py-3 px-3">系統</th>
-                <th className="py-3 px-3">最終待ち</th>
-                {isTwoDiscards && <th className="py-3 px-3">競争 (U_pin vs U_other)</th>}
-                <th className="py-3 px-3 text-right">全体確率</th>
-                <th className="py-3 px-3 text-right">同色待ち内比</th>
-                <th className="py-3 px-3 text-right">出現頻度</th>
+              <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                <th className="py-2 px-2 font-medium">#</th>
+                <th className="py-2 px-2 font-medium">遷移</th>
+                <th className="py-2 px-2 font-medium">雀頭</th>
+                <th className="py-2 px-2 font-medium">待ち</th>
+                {isTwoDiscards && (
+                  <th className="py-2 px-2 font-medium">競争</th>
+                )}
+                <th className="py-2 px-2 font-medium text-right">待ち内比</th>
+                <th className="py-2 px-2 font-medium text-right">全体</th>
+                <th className="py-2 px-2 font-medium text-right">頻度</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-800/60">
+            <tbody>
               {visibleRoutes.map((r, idx) => {
                 const wholePct = (r.probability * 100).toFixed(2);
                 const condPct =
@@ -102,71 +107,90 @@ export const TedashiRouteTable: React.FC<TedashiRouteTableProps> = ({
                     : `${(r.conditionalWaitProbability * 100).toFixed(2)}%`;
 
                 return (
-                  <tr key={r.id} className="hover:bg-gray-800/40 transition">
-                    <td className="py-3 px-3 font-mono text-gray-400">{idx + 1}</td>
-                    <td className="py-3 px-3 font-mono text-gray-200 whitespace-nowrap">
+                  <tr
+                    key={r.id}
+                    className="border-b border-[var(--border)] hover:bg-[var(--bg-hover)] transition"
+                  >
+                    <td className="py-2.5 px-2 font-mono tabular-nums text-[var(--text-muted)]">
+                      {idx + 1}
+                    </td>
+                    <td className="py-2.5 px-2 whitespace-nowrap">
                       {isTwoDiscards ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-gray-300">{r.initialString}</span>
-                          <span className="text-gray-500">-&gt;</span>
-                          <span className="text-rose-300">打{params.discards[0]}{suffix}</span>
-                          <span className="text-gray-500">-&gt;</span>
-                          <span className="text-gray-200">{r.midString}</span>
-                          <span className="text-gray-500">-&gt;</span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <TileSequenceFromCounts
+                            counts={r.initialCounts}
+                            suit={params.suit}
+                            size="sm"
+                          />
+                          <span className="text-[var(--text-muted)]">→</span>
+                          <span className="font-mono text-[var(--danger)]">
+                            打{params.discards[0]}{suffix}
+                          </span>
+                          <span className="text-[var(--text-muted)]">→</span>
+                          <TileSequenceFromCounts
+                            counts={r.midCounts}
+                            suit={params.suit}
+                            size="sm"
+                          />
+                          <span className="text-[var(--text-muted)]">→</span>
                           {r.drawnTile !== null ? (
-                            <span className="text-amber-300">ツモ{r.drawnTile}{suffix}</span>
+                            <span className="font-mono text-[var(--accent)]">
+                              ツモ{r.drawnTile}{suffix}
+                            </span>
                           ) : (
-                            <span className="text-blue-300">相方埋</span>
+                            <span className="font-mono text-[var(--text-muted)]">
+                              相方埋
+                            </span>
                           )}
-                          <span className="text-gray-500">-&gt;</span>
-                          <span className="text-rose-300">打{params.discards[1]}{suffix}</span>
-                          <span className="text-gray-500">-&gt;</span>
-                          <span className="font-bold text-emerald-300">{r.finalString}</span>
+                          <span className="text-[var(--text-muted)]">→</span>
+                          <span className="font-mono text-[var(--danger)]">
+                            打{params.discards[1]}{suffix}
+                          </span>
+                          <span className="text-[var(--text-muted)]">→</span>
+                          <TileSequenceFromCounts
+                            counts={r.finalCounts}
+                            suit={params.suit}
+                            size="sm"
+                          />
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1">
-                          <span className="text-gray-300">{r.midString}</span>
-                          <span className="text-gray-500">-&gt;</span>
-                          <span className="text-rose-300">打{params.discards[0]}{suffix}</span>
-                          <span className="text-gray-500">-&gt;</span>
-                          <span className="font-bold text-emerald-300">{r.finalString}</span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <TileSequenceFromCounts
+                            counts={r.midCounts}
+                            suit={params.suit}
+                            size="sm"
+                          />
+                          <span className="text-[var(--text-muted)]">→</span>
+                          <span className="font-mono text-[var(--danger)]">
+                            打{params.discards[0]}{suffix}
+                          </span>
+                          <span className="text-[var(--text-muted)]">→</span>
+                          <TileSequenceFromCounts
+                            counts={r.finalCounts}
+                            suit={params.suit}
+                            size="sm"
+                          />
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded border ${
-                          r.headLocation === 'other'
-                            ? 'bg-blue-950/40 border-blue-700/60 text-blue-300'
-                            : 'bg-purple-950/40 border-purple-700/60 text-purple-300'
-                        }`}
-                      >
-                        {r.headLocation === 'other' ? '他色頭' : '同色頭'} ({r.targetMentsu}M{r.targetHead}P)
-                      </span>
+                    <td className="py-2.5 px-2 whitespace-nowrap text-[var(--text-muted)]">
+                      {r.headLocation === 'other' ? '他色頭' : '同色頭'} ({r.targetMentsu}M{r.targetHead}P)
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span
-                        className={`font-mono font-bold ${
-                          r.waitCategory === 'completed'
-                            ? 'text-amber-300'
-                            : 'text-emerald-300'
-                        }`}
-                      >
-                        {r.waitLabel}
-                      </span>
+                    <td className="py-2.5 px-2 whitespace-nowrap">
+                      <WaitChips waits={r.waits} suit={params.suit} />
                     </td>
                     {isTwoDiscards && (
-                      <td className="py-3 px-3 font-mono text-gray-300 whitespace-nowrap">
-                        {r.uPin}枚 vs {r.uOther}枚 ({(r.raceProbability * 100).toFixed(1)}%)
+                      <td className="py-2.5 px-2 font-mono tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+                        {r.uPin}:{r.uOther} ({(r.raceProbability * 100).toFixed(0)}%)
                       </td>
                     )}
-                    <td className="py-3 px-3 text-right font-mono font-bold text-white">
-                      {wholePct}%
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono text-blue-300">
+                    <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[var(--accent)]">
                       {condPct}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono text-gray-400 whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--text-muted)]">
+                      {wholePct}%
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[var(--text-muted)] whitespace-nowrap">
                       {r.frequency}
                     </td>
                   </tr>
@@ -182,7 +206,7 @@ export const TedashiRouteTable: React.FC<TedashiRouteTableProps> = ({
           <button
             type="button"
             onClick={() => setLimit((prev) => prev + 50)}
-            className="text-xs px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 transition"
+            className="text-xs px-4 py-2 rounded bg-[var(--bg-control)] hover:bg-[var(--accent-soft)] border border-[var(--border-strong)] hover:border-[var(--accent-soft-border)] text-[var(--text-primary)] transition cursor-pointer"
           >
             さらに表示 (残り {filteredRoutes.length - visibleRoutes.length} 件)
           </button>
