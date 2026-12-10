@@ -1,7 +1,7 @@
 import React from 'react';
 import { TileType, TileSuit } from '../types';
 import { TILE_PRESETS, createTile } from '../lib/tiles';
-import { Sliders, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Sliders, Plus, Trash2 } from 'lucide-react';
 
 interface InputPanelProps {
   tiles: TileType[];

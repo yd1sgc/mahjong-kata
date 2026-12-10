@@ -1,5 +1,4 @@
 import {
-  TileType,
   HandShape,
   DistributionGroup,
   AnalysisParams,

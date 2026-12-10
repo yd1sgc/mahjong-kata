@@ -1,3 +1,5 @@
+export * from './tedashi';
+
 // 牌の種類定義
 export type TileSuit = 'man' | 'pin' | 'sou' | 'honor';
 

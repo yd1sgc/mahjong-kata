@@ -1,6 +1,6 @@
 import React from 'react';
 import { FilterCriteria, TileType } from '../types';
-import { Filter, RotateCcw, Check, X, ShieldAlert } from 'lucide-react';
+import { Filter, RotateCcw, Check, X } from 'lucide-react';
 
 interface FilterPanelProps {
   tiles: TileType[];
