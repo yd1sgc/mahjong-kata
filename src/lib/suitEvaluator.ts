@@ -243,12 +243,176 @@ export function evaluateFinalWaits(
 
   let waitCategory: WaitCategory;
   if (targetP === 1) {
-    waitCategory = waits.length === 1 ? 'pure_tanki' : 'nobetan_aryanmen';
+    if (waits.length === 1) {
+      waitCategory = 'pure_tanki';
+    } else if (waits.length === 2 && waits.every((w) => counts[w - 1] === 2)) {
+      waitCategory = 'kanchan_penchan_shabo';
+    } else {
+      waitCategory = 'nobetan_aryanmen';
+    }
   } else {
     waitCategory = waits.length === 1 ? 'kanchan_penchan_shabo' : 'ryanmen_multi';
   }
 
   return { waits, remainingTotal, waitCategory };
+}
+
+export const FULL_SUIT_POOL = [4, 4, 4, 4, 4, 4, 4, 4, 4];
+
+export interface RemovableUnit {
+  unit: number[];
+  tileIndices: number[];
+  nextM: number;
+  nextP: 0 | 1;
+}
+
+/**
+ * 長さ9の配列の要素ごとの差 (a - b) を返す
+ */
+export function subtractCounts(a: number[], b: number[]): number[] {
+  const res = new Array<number>(9);
+  for (let i = 0; i < 9; i++) {
+    res[i] = a[i] - b[i];
+  }
+  return res;
+}
+
+/**
+ * 2つの数値配列が要素順も含めて完全一致するか判定する
+ */
+export function sameNumberArray(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * 手牌から最低必要枚数 minReq を残しつつ取り除ける完成面子・雀頭候補を列挙する
+ */
+export function getRemovableUnits(
+  counts: number[],
+  minReq: number[],
+  targetM: number,
+  targetP: 0 | 1
+): RemovableUnit[] {
+  const units: RemovableUnit[] = [];
+
+  if (targetM >= 2) {
+    for (let i = 0; i < 9; i++) {
+      if (counts[i] - 3 >= minReq[i]) {
+        const unit = new Array<number>(9).fill(0);
+        unit[i] = 3;
+        units.push({
+          unit,
+          tileIndices: [i],
+          nextM: targetM - 1,
+          nextP: targetP,
+        });
+      }
+    }
+    for (let i = 0; i <= 6; i++) {
+      if (
+        counts[i] - 1 >= minReq[i] &&
+        counts[i + 1] - 1 >= minReq[i + 1] &&
+        counts[i + 2] - 1 >= minReq[i + 2]
+      ) {
+        const unit = new Array<number>(9).fill(0);
+        unit[i] = 1;
+        unit[i + 1] = 1;
+        unit[i + 2] = 1;
+        units.push({
+          unit,
+          tileIndices: [i, i + 1, i + 2],
+          nextM: targetM - 1,
+          nextP: targetP,
+        });
+      }
+    }
+  }
+
+  if (targetP === 1 && targetM >= 1) {
+    for (let i = 0; i < 9; i++) {
+      if (counts[i] - 2 >= minReq[i]) {
+        const unit = new Array<number>(9).fill(0);
+        unit[i] = 2;
+        units.push({
+          unit,
+          tileIndices: [i],
+          nextM: targetM,
+          nextP: 0,
+        });
+      }
+    }
+  }
+
+  return units;
+}
+
+/**
+ * フルプール基準での有効牌インデックス (0-indexed) 一覧を返す
+ */
+export function getEffectiveTileIndices(
+  counts: number[],
+  targetM: number,
+  targetP: 0 | 1
+): number[] {
+  return getEffectiveTiles(counts, targetM, targetP, FULL_SUIT_POOL).tiles.map(
+    (t) => t.index
+  );
+}
+
+/**
+ * 1枚切った際に最小シャンテンを達成する全打牌候補の有効牌インデックス和集合を返す
+ */
+export function getAllMinShantenEffectiveIndices(
+  counts: number[],
+  targetM: number,
+  targetP: 0 | 1
+): Set<number> {
+  const result = new Set<number>();
+  let minShanten = Infinity;
+  const cands: { shanten: number; handAfter: number[] }[] = [];
+
+  for (let x = 0; x < 9; x++) {
+    if (counts[x] <= 0) continue;
+    const cand = [...counts];
+    cand[x] -= 1;
+    const d = getLocalShanten(cand, targetM, targetP);
+    if (d < minShanten) minShanten = d;
+    cands.push({ shanten: d, handAfter: cand });
+  }
+
+  for (const c of cands) {
+    if (c.shanten !== minShanten) continue;
+    for (const idx of getEffectiveTileIndices(c.handAfter, targetM, targetP)) {
+      result.add(idx);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 1枚切った際に聴牌となる全打牌候補の最終待ちインデックス (0-indexed) 和集合を返す
+ */
+export function getAllTenpaiWaitIndices(
+  counts: number[],
+  targetM: number,
+  targetP: 0 | 1
+): Set<number> {
+  const result = new Set<number>();
+  for (let x = 0; x < 9; x++) {
+    if (counts[x] <= 0) continue;
+    const cand = [...counts];
+    cand[x] -= 1;
+    const fw = evaluateFinalWaits(cand, targetM, targetP, FULL_SUIT_POOL);
+    for (const w of fw.waits) {
+      result.add(w - 1);
+    }
+  }
+  return result;
 }
 
 /**

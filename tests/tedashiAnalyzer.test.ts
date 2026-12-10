@@ -56,6 +56,10 @@ describe('suitEvaluator', () => {
     const r6 = evaluateFinalWaits(toCounts('3457'), 1, 1, fullPool);
     expect(r6.waits).toEqual([7]);
     expect(r6.waitCategory).toBe('pure_tanki');
+
+    const r7 = evaluateFinalWaits(toCounts('2244'), 1, 1, fullPool);
+    expect(r7.waits).toEqual([2, 4]);
+    expect(r7.waitCategory).toBe('kanchan_penchan_shabo');
   });
 
   it('連結塊判定 isConnectedBlock が分離ブロックを正しく弾く', () => {
@@ -237,10 +241,210 @@ describe('tedashiAnalyzer', () => {
     ).toBe(true);
   });
 
+  it('2->5切り順で複合・牌効率逆転・同色1シャンテンを網羅し、独立付属面子を除外する', () => {
+    const res = analyzeTedashi({
+      ...createTedashiPreset('interval_2p'),
+      discards: [2, 5],
+      remainingCounts: [4, 3, 4, 4, 3, 4, 4, 4, 4],
+    });
+
+    // 残るべき形
+    expect(
+      res.routes.some(
+        (r) =>
+          r.initialString === '2455p' &&
+          r.finalString === '45p' &&
+          r.waitKey === '3-6'
+      )
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) =>
+          r.initialString === '2455678p' &&
+          r.finalString === '45678p' &&
+          r.waitKey === '3-6-9'
+      )
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) =>
+          r.initialString === '1112355p' &&
+          r.finalString === '11135p' &&
+          r.waitKey === '4'
+      )
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) => r.initialString === '245577p' && r.finalString === '4577p'
+      )
+    ).toBe(true);
+
+    // 4p・7p が薄い場況では自家消費暗刻を含む 2455666p -> 45666p (3-6p) も除外されずに出現する
+    const depleted47 = analyzeTedashi({
+      ...createTedashiPreset('interval_2p'),
+      discards: [2, 5],
+      remainingCounts: [4, 3, 4, 2, 3, 4, 1, 4, 4],
+    });
+    expect(
+      depleted47.routes.some(
+        (r) =>
+          r.initialString === '2455666p' &&
+          r.finalString === '45666p' &&
+          r.waitKey === '3-6'
+      )
+    ).toBe(true);
+
+    // 同色内1シャンテン -> 同色ツモ -> 打5p 聴牌
+    expect(
+      res.routes.some(
+        (r) =>
+          r.initialString === '245578p' &&
+          r.midString === '45578p' &&
+          r.drawnTile === 3 &&
+          r.finalString === '34578p' &&
+          r.waitKey === '6-9'
+      )
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) =>
+          r.initialString === '245578p' &&
+          r.midString === '45578p' &&
+          r.drawnTile === 6 &&
+          r.finalString === '45678p' &&
+          r.waitKey === '3-6-9'
+      )
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) =>
+          r.initialString === '245578p' &&
+          r.midString === '45578p' &&
+          r.drawnTile === 9 &&
+          r.finalString === '45789p' &&
+          r.waitKey === '3-6'
+      )
+    ).toBe(true);
+
+    // 独立付属面子は除外されること
+    expect(res.routes.some((r) => r.initialString === '2455789p')).toBe(false);
+    expect(res.routes.some((r) => r.initialString === '2455777p')).toBe(false);
+    expect(res.routes.some((r) => r.initialString === '1112455p')).toBe(false);
+  });
+
+  it('独立付属雀頭を除外し、亜両面は維持する', () => {
+    const res2p = analyzeTedashi(createTedashiPreset('interval_2p'));
+    // 224688p の独立雀頭ルート (1M1P: 4688p) は除外されること
+    expect(
+      res2p.routes.some(
+        (r) => r.initialString === '224688p' && r.finalString === '4688p'
+      )
+    ).toBe(false);
+
+    const res1p = analyzeTedashi(createTedashiPreset('interval_1p'));
+    // 113577p の独立雀頭ルート (1M1P: 3577p) は除外されること
+    expect(
+      res1p.routes.some(
+        (r) => r.initialString === '113577p' && r.finalString === '3577p'
+      )
+    ).toBe(false);
+
+    const res15Loss2 = analyzeTedashi({
+      ...createTedashiPreset('interval_2p'),
+      discards: [1, 5],
+      remainingCounts: [3, 4, 4, 4, 3, 4, 4, 4, 4],
+      maxLossTolerance: 2,
+    });
+    expect(
+      res15Loss2.routes.some(
+        (r) =>
+          r.initialString === '133455p' &&
+          r.finalString === '3345p' &&
+          r.waitKey === '3-6'
+      )
+    ).toBe(true);
+
+    const resOne6p = analyzeTedashi({
+      ...createTedashiPreset('single_4p'),
+      discards: [6],
+      remainingCounts: [4, 4, 4, 4, 4, 3, 4, 4, 4],
+    });
+    expect(
+      resOne6p.routes.some(
+        (r) =>
+          r.midString === '23446p' &&
+          r.finalString === '2344p' &&
+          r.waitKey === '1-4'
+      )
+    ).toBe(true);
+  });
+
+  it('1回手出しで独立付属を除外し、k1=6の二重重み付けを行わない', () => {
+    const res4p = analyzeTedashi(createTedashiPreset('single_4p'));
+    expect(res4p.routes.some((r) => r.midString === '2344678p')).toBe(false);
+
+    // 112344p -> 打4p -> 11234p は 2M0P(待ち) と 1M1P(完成) の2解釈が存在するが、合算重みが1手牌分(wH1)を超えない
+    const dupRoutes = res4p.routes.filter(
+      (r) => r.midString === '112344p' && r.finalString === '11234p'
+    );
+    expect(dupRoutes.length).toBe(2);
+    const sumDupWeight = dupRoutes.reduce((acc, r) => acc + r.weight, 0);
+    // C(4,2)*C(4,1)*C(4,1)*C(4,2) * C(70,8) = 576 * 9,440,350,920 = 5,437,642,129,920
+    const singleHandWeight = 576 * 9440350920;
+    expect(sumDupWeight).toBeLessThanOrEqual(singleHandWeight);
+
+    const res2p = analyzeTedashi({
+      ...createTedashiPreset('single_4p'),
+      discards: [2],
+      remainingCounts: [4, 3, 4, 4, 4, 4, 4, 4, 4],
+    });
+    expect(res2p.routes.some((r) => r.midString === '245789p')).toBe(false);
+  });
+
+  it('excludePureTanki=falseのときのみ0M1P単騎が出現する', () => {
+    const oneOff = analyzeTedashi({
+      ...createTedashiPreset('single_4p'),
+      discards: [2],
+      remainingCounts: [4, 3, 4, 4, 4, 4, 4, 4, 4],
+      excludePureTanki: false,
+    });
+    expect(
+      oneOff.routes.some(
+        (r) => r.midString === '24p' && r.finalString === '4p' && r.waitKey === '4'
+      )
+    ).toBe(true);
+
+    const twoOff = analyzeTedashi({
+      ...createTedashiPreset('interval_2p'),
+      discards: [2, 6],
+      remainingCounts: [4, 3, 4, 4, 4, 3, 4, 4, 4],
+      excludePureTanki: false,
+      requireKeepReason: false,
+    });
+    expect(
+      twoOff.routes.some(
+        (r) =>
+          r.initialString === '246p' &&
+          r.midString === '46p' &&
+          r.finalString === '4p' &&
+          r.waitKey === '4'
+      )
+    ).toBe(true);
+  });
+
   it('2回手出し計算が200ms以内で完了する', () => {
-    const start = performance.now();
+    const start1 = performance.now();
     analyzeTedashi(createTedashiPreset('interval_2p'));
-    const elapsed = performance.now() - start;
-    expect(elapsed).toBeLessThan(200);
+    const elapsed1 = performance.now() - start1;
+    expect(elapsed1).toBeLessThan(200);
+
+    const start2 = performance.now();
+    analyzeTedashi({
+      ...createTedashiPreset('interval_2p'),
+      discards: [2, 5],
+      remainingCounts: [4, 3, 4, 4, 3, 4, 4, 4, 4],
+    });
+    const elapsed2 = performance.now() - start2;
+    expect(elapsed2).toBeLessThan(200);
   });
 });

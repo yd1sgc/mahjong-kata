@@ -181,7 +181,9 @@ export const TedashiRouteTable: React.FC<TedashiRouteTableProps> = ({
                     </td>
                     {isTwoDiscards && (
                       <td className="py-2.5 px-2 font-mono tabular-nums text-[var(--text-muted)] whitespace-nowrap">
-                        {r.uPin}:{r.uOther} ({(r.raceProbability * 100).toFixed(0)}%)
+                        {r.uOther === 0
+                          ? `同色進行 (${(r.raceProbability * 100).toFixed(0)}%)`
+                          : `${r.uPin}:${r.uOther} (${(r.raceProbability * 100).toFixed(0)}%)`}
                       </td>
                     )}
                     <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[var(--accent)]">
