@@ -265,6 +265,22 @@ export function isRelatedTile(counts: number[], tileIndex: number): boolean {
 }
 
 /**
+ * 1色の手牌ブロック全体が距離2以内で1つの連結塊になっているか判定する
+ */
+export function isConnectedBlock(counts: number[]): boolean {
+  let prevIdx = -1;
+  for (let i = 0; i < 9; i++) {
+    if (counts[i] > 0) {
+      if (prevIdx !== -1 && i - prevIdx > 2) {
+        return false;
+      }
+      prevIdx = i;
+    }
+  }
+  return prevIdx !== -1;
+}
+
+/**
  * 1色の枚数配列をコンパクト表記（例: "2233345p"）にフォーマットする
  */
 export function formatSuitCounts(counts: number[], suit: NumericSuit): string {

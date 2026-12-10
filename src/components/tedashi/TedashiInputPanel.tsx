@@ -120,6 +120,13 @@ export const TedashiInputPanel: React.FC<TedashiInputPanelProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => onChange(createTedashiPreset('interval_1p'))}
+            className="text-xs px-2.5 py-1.5 rounded-lg bg-purple-950/50 border border-purple-700/60 text-purple-300 hover:bg-purple-900/60 transition"
+          >
+            1p 間隔トイツ落とし
+          </button>
+          <button
+            type="button"
             onClick={() => onChange(createTedashiPreset('single_4p'))}
             className="text-xs px-2.5 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 transition"
           >
@@ -431,7 +438,23 @@ export const TedashiInputPanel: React.FC<TedashiInputPanelProps> = ({
                 }
                 className="accent-emerald-500 rounded"
               />
-              関連牌のみ（孤立対子落としを除外）
+              関連連結ブロックのみ（孤立・分離ブロックを除外）
+            </label>
+            <label
+              className={`flex items-center gap-1.5 cursor-pointer ${
+                isTwoDiscards ? 'text-gray-300' : 'text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={params.requireKeepReason}
+                disabled={!isTwoDiscards}
+                onChange={(e) =>
+                  onChange({ ...params, requireKeepReason: e.target.checked })
+                }
+                className="accent-emerald-500 rounded disabled:opacity-40"
+              />
+              2枚目を残す理由あり（間隔保持: 有効牌増分 &gt; 0）
             </label>
             <label className="flex items-center gap-1.5 text-gray-300 cursor-pointer">
               <input

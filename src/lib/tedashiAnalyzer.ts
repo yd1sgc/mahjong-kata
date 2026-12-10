@@ -14,9 +14,14 @@ import {
   getEffectiveTiles,
   evaluateFinalWaits,
   isRelatedTile,
+  isConnectedBlock,
   formatSuitCounts,
   formatWaitInfo,
 } from './suitEvaluator';
+
+function isConnectedRelated(counts: number[], tileIndex: number): boolean {
+  return isRelatedTile(counts, tileIndex) && isConnectedBlock(counts);
+}
 
 /** 他色・字牌の標準的な未知残り枚数定数 */
 const OTHER_SUITS_REMAINING = 70;
@@ -144,6 +149,7 @@ function analyzeTwoDiscards(
     maxLossTolerance,
     excludePureTanki,
     requireRelated,
+    requireKeepReason,
     headFilter,
   } = params;
 
@@ -159,7 +165,7 @@ function analyzeTwoDiscards(
     const hands = enumerateHandsFromPool(pool0, cfg.k0, minReq);
 
     for (const h0 of hands) {
-      if (requireRelated && !isRelatedTile(h0, x1)) continue;
+      if (requireRelated && !isConnectedRelated(h0, x1)) continue;
 
       // 1枚目打牌の評価
       interface FirstDiscardEval {
@@ -213,6 +219,25 @@ function analyzeTwoDiscards(
       const uPin = x1Eval.u;
       const denom = uPin + otherWaitCount;
       if (denom <= 0) continue;
+
+      if (requireKeepReason && h1[x2] > 0) {
+        const h1WithoutX2 = [...h1];
+        h1WithoutX2[x2] -= 1;
+        const dWithout = getLocalShanten(h1WithoutX2, cfg.targetM, cfg.targetP);
+        if (dWithout < x1Eval.shanten) continue;
+        if (dWithout === x1Eval.shanten) {
+          const usedX1 = new Array<number>(9).fill(0);
+          usedX1[x1] = 1;
+          const remH1 = buildRemainingPool(pool0, h1, usedX1);
+          const uWithout = getEffectiveTiles(
+            h1WithoutX2,
+            cfg.targetM,
+            cfg.targetP,
+            remH1
+          ).totalCount;
+          if (uPin <= uWithout) continue;
+        }
+      }
 
       const wH0 = hypergeometricWeight(pool0, h0, cfg.k0);
       if (wH0 <= 0) continue;
@@ -390,7 +415,9 @@ function analyzeOneDiscard(
   for (const cfg of waitConfigs) {
     const hands = enumerateHandsFromPool(pool0, cfg.k1, minReq);
     for (const h1 of hands) {
-      if (requireRelated && !isRelatedTile(h1, x)) continue;
+      if (requireRelated && !isConnectedRelated(h1, x)) continue;
+      // すでに目標構成が完成している形からの完成崩し打牌(B2)を除外する
+      if (getLocalShanten(h1, cfg.targetM, cfg.targetP) === 0) continue;
 
       const waitEvals: {
         tileIndex: number;
@@ -484,7 +511,7 @@ function analyzeOneDiscard(
   for (const cfg of compConfigs) {
     const hands = enumerateHandsFromPool(pool0, cfg.k1, minReq);
     for (const h1 of hands) {
-      if (requireRelated && !isRelatedTile(h1, x)) continue;
+      if (requireRelated && !isConnectedRelated(h1, x)) continue;
 
       const completedCands: number[] = [];
       for (let y = 0; y < 9; y++) {
@@ -666,7 +693,7 @@ export function analyzeTedashi(params: TedashiParams): TedashiAnalysisResult {
  * 初期プリセット生成ヘルパー
  */
 export function createTedashiPreset(
-  presetId: 'interval_2p' | 'interval_2p_4p2' | 'single_4p'
+  presetId: 'interval_2p' | 'interval_2p_4p2' | 'interval_1p' | 'single_4p'
 ): TedashiParams {
   if (presetId === 'interval_2p_4p2') {
     return {
@@ -677,6 +704,21 @@ export function createTedashiPreset(
       maxLossTolerance: 0,
       excludePureTanki: true,
       requireRelated: true,
+      requireKeepReason: true,
+      headFilter: 'all',
+      includeCompleted: true,
+    };
+  }
+  if (presetId === 'interval_1p') {
+    return {
+      suit: 'pin',
+      discards: [1, 1],
+      remainingCounts: [2, 4, 4, 4, 4, 4, 4, 4, 4],
+      otherWaitCount: 8,
+      maxLossTolerance: 0,
+      excludePureTanki: true,
+      requireRelated: true,
+      requireKeepReason: true,
       headFilter: 'all',
       includeCompleted: true,
     };
@@ -690,6 +732,7 @@ export function createTedashiPreset(
       maxLossTolerance: 0,
       excludePureTanki: true,
       requireRelated: true,
+      requireKeepReason: true,
       headFilter: 'all',
       includeCompleted: true,
     };
@@ -702,6 +745,7 @@ export function createTedashiPreset(
     maxLossTolerance: 0,
     excludePureTanki: true,
     requireRelated: true,
+    requireKeepReason: true,
     headFilter: 'all',
     includeCompleted: true,
   };

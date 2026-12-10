@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   getLocalShanten,
   evaluateFinalWaits,
+  isConnectedBlock,
 } from '../src/lib/suitEvaluator';
 import {
   analyzeTedashi,
@@ -55,6 +56,13 @@ describe('suitEvaluator', () => {
     const r6 = evaluateFinalWaits(toCounts('3457'), 1, 1, fullPool);
     expect(r6.waits).toEqual([7]);
     expect(r6.waitCategory).toBe('pure_tanki');
+  });
+
+  it('連結塊判定 isConnectedBlock が分離ブロックを正しく弾く', () => {
+    expect(isConnectedBlock(toCounts('2245'))).toBe(true);
+    expect(isConnectedBlock(toCounts('2233345'))).toBe(true);
+    expect(isConnectedBlock(toCounts('224478'))).toBe(false);
+    expect(isConnectedBlock(toCounts('112278'))).toBe(false);
   });
 });
 
@@ -142,7 +150,10 @@ describe('tedashiAnalyzer', () => {
   });
 
   it('雀頭フィルタ(headFilter=same)で他色雀頭系統(2245->245->45)が除外される', () => {
-    const allRes = analyzeTedashi(createTedashiPreset('interval_2p'));
+    const allRes = analyzeTedashi({
+      ...createTedashiPreset('interval_2p'),
+      requireKeepReason: false,
+    });
     const has2245InAll = allRes.routes.some(
       (r) => r.initialString === '2245p' && r.finalString === '45p'
     );
@@ -150,6 +161,7 @@ describe('tedashiAnalyzer', () => {
 
     const sameRes = analyzeTedashi({
       ...createTedashiPreset('interval_2p'),
+      requireKeepReason: false,
       headFilter: 'same',
     });
     expect(sameRes.otherHeadShare).toBe(0);
@@ -163,6 +175,66 @@ describe('tedashiAnalyzer', () => {
     expect(res.waitGroups.length).toBeGreaterThan(0);
     const totalProb = res.routes.reduce((acc, r) => acc + r.probability, 0);
     expect(totalProb).toBeCloseTo(1, 9);
+  });
+
+  it('1回手出し(2p)で完成面子崩し(234->34, 123->13, 222->22)が除外される', () => {
+    const res = analyzeTedashi({
+      ...createTedashiPreset('single_4p'),
+      discards: [2],
+      remainingCounts: [4, 3, 4, 4, 4, 4, 4, 4, 4],
+    });
+    const badBroken = res.routes.filter(
+      (r) =>
+        (r.midString === '234p' && r.finalString === '34p') ||
+        (r.midString === '123p' && r.finalString === '13p') ||
+        (r.midString === '222p' && r.finalString === '22p')
+    );
+    expect(badBroken.length).toBe(0);
+  });
+
+  it('requireRelated=true の2回手出し(2p)で分離ブロック(224478p, 223378p)が除外される', () => {
+    const res = analyzeTedashi(createTedashiPreset('interval_2p'));
+    const disconnected = res.routes.filter(
+      (r) => r.initialString === '224478p' || r.initialString === '223378p'
+    );
+    expect(disconnected.length).toBe(0);
+  });
+
+  it('1p間隔トイツ落としプリセット(interval_1p)で1134pが除外され、1135p・1123344pが通過し2-5pが1位にならない', () => {
+    const res = analyzeTedashi(createTedashiPreset('interval_1p'));
+    expect(res.routes.length).toBeGreaterThan(0);
+    const totalProb = res.routes.reduce((acc, r) => acc + r.probability, 0);
+    expect(totalProb).toBeCloseTo(1, 9);
+
+    expect(res.routes.some((r) => r.initialString === '1134p')).toBe(false);
+    expect(
+      res.routes.some((r) => r.initialString === '1135p' && r.finalString === '35p')
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) => r.initialString === '1123344p' && r.finalString === '23344p'
+      )
+    ).toBe(true);
+
+    const w25 = res.waitGroups.find((g) => g.waitKey === '2-5');
+    const w4 = res.waitGroups.find((g) => g.waitKey === '4');
+    expect(w25).toBeDefined();
+    expect(w4).toBeDefined();
+    expect(res.waitGroups[0].waitKey).not.toBe('2-5');
+    expect(w25!.probability).toBeLessThan(w4!.probability);
+  });
+
+  it('2p間隔トイツ落とし(interval_2p)で2245pが除外され、2246p・2234455pが通過する', () => {
+    const res = analyzeTedashi(createTedashiPreset('interval_2p'));
+    expect(res.routes.some((r) => r.initialString === '2245p')).toBe(false);
+    expect(
+      res.routes.some((r) => r.initialString === '2246p' && r.finalString === '46p')
+    ).toBe(true);
+    expect(
+      res.routes.some(
+        (r) => r.initialString === '2234455p' && r.finalString === '34455p'
+      )
+    ).toBe(true);
   });
 
   it('2回手出し計算が200ms以内で完了する', () => {

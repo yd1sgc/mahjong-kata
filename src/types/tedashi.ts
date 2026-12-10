@@ -22,6 +22,8 @@ export interface TedashiParams {
   excludePureTanki: boolean;
   /** 1枚目手出し（1回手出し時はその手出し）が同色の他牌と連結（距離2以内）している形に限定するか */
   requireRelated: boolean;
+  /** 2回手出し時、中間形で2枚目を残すことでシャンテン維持または有効牌増加に寄与することを必須とするか */
+  requireKeepReason: boolean;
   /** 雀頭配置フィルタ */
   headFilter: HeadFilter;
   /** 同色先埋まり（完成ブロック・相方待ち）を確率分布に含めるか */
