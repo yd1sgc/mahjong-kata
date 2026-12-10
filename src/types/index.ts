@@ -1,4 +1,5 @@
 export * from './tedashi';
+export * from './tamenmati';
 
 // 牌の種類定義
 export type TileSuit = 'man' | 'pin' | 'sou' | 'honor';

@@ -22,6 +22,11 @@
 麻雀形/
 ├── src/
 │   ├── components/
+│   │   ├── tamenmati/
+│   │   │   ├── TamenmatiInputPanel.tsx    # 多面待ちモード入力・検索・フィルター
+│   │   │   ├── TamenmatiRankingChart.tsx  # 聴牌メトリクス・上位分布グラフ
+│   │   │   ├── TamenmatiRankingTable.tsx  # ソート・ページング対応ランキング表
+│   │   │   └── TamenmatiSearchCard.tsx    # 手牌検索・何切る比較カード
 │   │   ├── tedashi/
 │   │   │   ├── TedashiInputPanel.tsx  # 手出し読みモード入力パネル
 │   │   │   ├── TedashiWaitChart.tsx   # 最終待ちランキンググラフ・サマリー
@@ -31,25 +36,29 @@
 │   │   ├── InputPanel.tsx             # 牌・枚数入力（牌姿網羅モード）
 │   │   ├── PatternTable.tsx           # パターン一覧テーブル
 │   │   ├── ProbabilityChart.tsx       # 確率分布グラフ
-│   │   └── SummaryCard.tsx            # 概要カード
+│   │   ├── SummaryCard.tsx            # 概要カード
+│   │   └── TileChip.tsx               # 共通牌チップ・待ち牌表示コンポーネント
 │   ├── lib/                           # 計算ロジック（テスト対象）
 │   │   ├── analyzer.ts                # 全パターン列挙・消去法再計算
 │   │   ├── combinatorics.ts           # 組み合わせ計算（C(n,k)、bigint対応）
 │   │   ├── mahjong.ts                 # 麻雀的解釈ラベル付与
 │   │   ├── partitions.ts              # 自然数分割の列挙
 │   │   ├── suitEvaluator.ts           # 1色局所シャンテン・待ち評価エンジン
+│   │   ├── tamenmatiAnalyzer.ts       # 多面待ち（4/7/10/13枚清一色・何切る）エンジン
 │   │   ├── tedashiAnalyzer.ts         # 手出し読み（13枚イーシャンテン競争）エンジン
 │   │   └── tiles.ts                   # 牌定義・プリセット
 │   ├── types/
 │   │   ├── index.ts                   # 型定義集約
+│   │   ├── tamenmati.ts               # 多面待ちモード用型定義
 │   │   └── tedashi.ts                 # 手出し読みモード用型定義
-│   ├── App.tsx                        # メインアプリ（2モード切替統合）
+│   ├── App.tsx                        # メインアプリ（3モード切替統合）
 │   ├── main.tsx                       # Reactエントリー
 │   └── index.css                      # Tailwind v4 import
 ├── tests/
 │   ├── analyzer.test.ts               # 全パターン・消去法テスト
 │   ├── combinatorics.test.ts          # 組み合わせ計算テスト
 │   ├── partitions.test.ts             # 自然数分割テスト
+│   ├── tamenmatiAnalyzer.test.ts      # 多面待ち・何切るエンジンテスト
 │   └── tedashiAnalyzer.test.ts        # 1色評価・手出し読みエンジンテスト
 ├── docs/
 │   └── AI_HANDOVER.md                 # 本ファイル
@@ -82,6 +91,13 @@
 - `tedashiAnalyzer.ts` により超幾何重み（14枚配分）、同率最適打牌のベイズ分岐重み (`1/k`)、中間形での埋まり競争（相方先埋まり＝同色待ち vs 同色先埋まり＝完成）を算出。1回手出し時の完成面子崩し除外にも対応。
 - 雀頭配置フィルタ（すべて / 他色頭 P=0 / 同色頭 P=1）、許容ロス（0枚 / 2枚）、純粋単騎除外、関連連結ブロック限定、間隔保持理由判定 (`requireKeepReason`: `u(H1) > u(H1 - X2)`)、完成ブロック表示切替、プリセット（`2p` 間隔 / `1p` 間隔 / 単発 `4p`）に対応。
 
+### 3. 多面待ちモード（4/7/10/13枚清一色・何切る）
+- `tamenmatiAnalyzer.ts` による27bitパック和了形逆算生成＋メモリキャッシュで、4枚（495通り）/ 7枚（6,030通り）/ 10枚（32,211通り）/ 13枚（93,600通り）の全聴牌形を4枚使い制限込みで算出。
+- 13枚形では相異なる7種の対子のみを認める七対子トグル（デフォルト OFF）に対応。
+- 待ち枚数・待ち種類数での上位分布グラフ（上位15形 / 待ち種類数分布）とソート・ページング（50件/ページ）対応ランキング一覧。
+- 待ち種類数下限・連結塊限定（`isConnectedBlock`）・含む牌/除外牌/待ち牌による絞り込み。
+- 数字列の正規化入力による手牌検索（4/7/10/13枚）および何切る比較（5/8/11/14枚：切牌見え控除後の実質残り待ち枚数・フリテン判定・和了判定）。
+
 ## 現在のステータス
 
 - [x] 環境構築完了（Vite + React 19 + TypeScript + Tailwind v4 + Recharts + Vitest）
@@ -90,7 +106,8 @@
 - [x] GitHub Publicリポジトリ作成・プッシュ完了（`yd1sgc/mahjong-kata`）
 - [x] Cloudflare Workers Builds用設定（`wrangler.jsonc`）追加・デプロイ競合解消完了
 - [x] 手出し読みモード（型・1色評価・競争モデルエンジン・UI・Vitestテスト）実装
-- [x] 全テスト（Vitest 22件）・ESLint（エラー0件）・本番ビルド（`tsc -b && vite build`）検証完了
+- [x] 多面待ちモード（4/7/10/13枚清一色・七対子トグル・何切る・ランキングUI・Vitestテスト）実装
+- [x] 全テスト（Vitest 34件）・ESLint（エラー0件）・本番ビルド（`tsc -b && vite build`）検証完了
 
 ## 直近TODO
 

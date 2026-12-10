@@ -1,8 +1,25 @@
 import { useState, useMemo } from 'react';
-import { TileType, FilterCriteria, TedashiParams } from './types';
+import {
+  TileType,
+  FilterCriteria,
+  TedashiParams,
+  NumericSuit,
+  TamenmatiHandSize,
+  TamenmatiFilter,
+  TamenmatiSortKey,
+} from './types';
 import { TILE_PRESETS } from './lib/tiles';
 import { analyzeMahjongHand, filterAndRecalculate } from './lib/analyzer';
 import { analyzeTedashi, createTedashiPreset } from './lib/tedashiAnalyzer';
+import {
+  DEFAULT_TAMENMATI_FILTER,
+  computeWaitCountDistribution,
+  evaluateNanikiru,
+  filterAndSortTamenmati,
+  getTamenmatiDataset,
+  parseHandInput,
+  searchTamenmatiHand,
+} from './lib/tamenmatiAnalyzer';
 import { Header, AppMode } from './components/Header';
 import { InputPanel } from './components/InputPanel';
 import { SummaryCard } from './components/SummaryCard';
@@ -12,6 +29,10 @@ import { PatternTable } from './components/PatternTable';
 import { TedashiInputPanel } from './components/tedashi/TedashiInputPanel';
 import { TedashiWaitChart } from './components/tedashi/TedashiWaitChart';
 import { TedashiRouteTable } from './components/tedashi/TedashiRouteTable';
+import { TamenmatiInputPanel } from './components/tamenmati/TamenmatiInputPanel';
+import { TamenmatiSearchCard } from './components/tamenmati/TamenmatiSearchCard';
+import { TamenmatiRankingChart } from './components/tamenmati/TamenmatiRankingChart';
+import { TamenmatiRankingTable } from './components/tamenmati/TamenmatiRankingTable';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('static');
@@ -35,6 +56,17 @@ export default function App() {
   );
   const [selectedWaitKey, setSelectedWaitKey] = useState<string | null>(null);
 
+  // 4. 多面待ちモード用パラメータ
+  const [tamenmatiSuit, setTamenmatiSuit] = useState<NumericSuit>('pin');
+  const [tamenmatiHandSize, setTamenmatiHandSize] = useState<TamenmatiHandSize>(7);
+  const [tamenmatiIncludeChiitoitsu, setTamenmatiIncludeChiitoitsu] = useState(false);
+  const [tamenmatiSearchText, setTamenmatiSearchText] = useState('');
+  const [tamenmatiFilter, setTamenmatiFilter] = useState<TamenmatiFilter>(
+    DEFAULT_TAMENMATI_FILTER
+  );
+  const [tamenmatiSortKey, setTamenmatiSortKey] = useState<TamenmatiSortKey>('tiles_desc');
+  const [tamenmatiPage, setTamenmatiPage] = useState(1);
+
   // 4. 全パターンの完全網羅計算（メモ化）
   const analysisResult = useMemo(() => {
     return analyzeMahjongHand({ tiles, handSize });
@@ -50,6 +82,46 @@ export default function App() {
     if (mode !== 'tedashi') return null;
     return analyzeTedashi(tedashiParams);
   }, [mode, tedashiParams]);
+
+  // 7. 多面待ち計算（メモ化：tamenmatiモード時のみ計算）
+  const tamenmatiDataset = useMemo(() => {
+    if (mode !== 'tamenmati') return null;
+    return getTamenmatiDataset(tamenmatiHandSize, tamenmatiIncludeChiitoitsu);
+  }, [mode, tamenmatiHandSize, tamenmatiIncludeChiitoitsu]);
+
+  const tamenmatiParsedInput = useMemo(() => {
+    if (mode !== 'tamenmati') return { kind: 'empty' } as const;
+    return parseHandInput(tamenmatiSearchText);
+  }, [mode, tamenmatiSearchText]);
+
+  const tamenmatiSearchResult = useMemo(() => {
+    if (mode !== 'tamenmati' || tamenmatiParsedInput.kind !== 'tenpai') return null;
+    return searchTamenmatiHand(tamenmatiParsedInput.counts, tamenmatiIncludeChiitoitsu);
+  }, [mode, tamenmatiParsedInput, tamenmatiIncludeChiitoitsu]);
+
+  const tamenmatiNanikiruResult = useMemo(() => {
+    if (mode !== 'tamenmati' || tamenmatiParsedInput.kind !== 'nanikiru') return null;
+    return evaluateNanikiru(tamenmatiParsedInput.counts, tamenmatiIncludeChiitoitsu);
+  }, [mode, tamenmatiParsedInput, tamenmatiIncludeChiitoitsu]);
+
+  const tamenmatiFilteredEntries = useMemo(() => {
+    if (!tamenmatiDataset) return [];
+    return filterAndSortTamenmati(
+      tamenmatiDataset.entries,
+      tamenmatiFilter,
+      tamenmatiSortKey
+    );
+  }, [tamenmatiDataset, tamenmatiFilter, tamenmatiSortKey]);
+
+  const tamenmatiWaitDistribution = useMemo(() => {
+    if (!tamenmatiDataset) return [];
+    const baseEntries = filterAndSortTamenmati(
+      tamenmatiDataset.entries,
+      { ...tamenmatiFilter, minWaitCount: 1 },
+      'tiles_desc'
+    );
+    return computeWaitCountDistribution(baseEntries);
+  }, [tamenmatiDataset, tamenmatiFilter]);
 
   // プリセットのリセット
   const handleResetPreset = (index: number) => {
@@ -138,7 +210,7 @@ export default function App() {
               </div>
             </section>
           </div>
-        ) : (
+        ) : mode === 'tedashi' ? (
           <div className="flex flex-col lg:flex-row gap-5 items-start">
             <aside className="w-full lg:w-[332px] shrink-0">
               <TedashiInputPanel
@@ -163,6 +235,81 @@ export default function App() {
               </section>
             )}
           </div>
+        ) : (
+          tamenmatiDataset && (
+            <div className="flex flex-col lg:flex-row gap-5 items-start">
+              <aside className="w-full lg:w-[332px] shrink-0">
+                <TamenmatiInputPanel
+                  suit={tamenmatiSuit}
+                  handSize={tamenmatiHandSize}
+                  includeChiitoitsu={tamenmatiIncludeChiitoitsu}
+                  searchText={tamenmatiSearchText}
+                  parsedInput={tamenmatiParsedInput}
+                  filter={tamenmatiFilter}
+                  maxWaitCount={tamenmatiDataset.maxWaitCount}
+                  onSuitChange={setTamenmatiSuit}
+                  onHandSizeChange={(size) => {
+                    setTamenmatiHandSize(size);
+                    setTamenmatiPage(1);
+                  }}
+                  onIncludeChiitoitsuChange={(val) => {
+                    setTamenmatiIncludeChiitoitsu(val);
+                    setTamenmatiPage(1);
+                  }}
+                  onSearchTextChange={setTamenmatiSearchText}
+                  onFilterChange={(next) => {
+                    setTamenmatiFilter(next);
+                    setTamenmatiPage(1);
+                  }}
+                />
+              </aside>
+
+              <section className="flex-1 min-w-0 w-full space-y-4">
+                <TamenmatiSearchCard
+                  suit={tamenmatiSuit}
+                  activeHandSize={tamenmatiHandSize}
+                  searchResult={tamenmatiSearchResult}
+                  nanikiruResult={tamenmatiNanikiruResult}
+                  onSelectDigits={(digits, targetSize) => {
+                    setTamenmatiSearchText(digits);
+                    if (targetSize && targetSize !== tamenmatiHandSize) {
+                      setTamenmatiHandSize(targetSize);
+                      setTamenmatiPage(1);
+                    }
+                  }}
+                />
+
+                <TamenmatiRankingChart
+                  suit={tamenmatiSuit}
+                  dataset={tamenmatiDataset}
+                  filteredEntries={tamenmatiFilteredEntries}
+                  waitDistribution={tamenmatiWaitDistribution}
+                  minWaitCount={tamenmatiFilter.minWaitCount}
+                  onSelectEntry={(digits) => setTamenmatiSearchText(digits)}
+                  onSelectMinWaitCount={(minWait) => {
+                    setTamenmatiFilter((prev) => ({
+                      ...prev,
+                      minWaitCount: minWait,
+                    }));
+                    setTamenmatiPage(1);
+                  }}
+                />
+
+                <TamenmatiRankingTable
+                  suit={tamenmatiSuit}
+                  entries={tamenmatiFilteredEntries}
+                  sortKey={tamenmatiSortKey}
+                  page={tamenmatiPage}
+                  onSortKeyChange={(key) => {
+                    setTamenmatiSortKey(key);
+                    setTamenmatiPage(1);
+                  }}
+                  onPageChange={setTamenmatiPage}
+                  onSelectEntry={(digits) => setTamenmatiSearchText(digits)}
+                />
+              </section>
+            </div>
+          )
         )}
       </main>
     </div>

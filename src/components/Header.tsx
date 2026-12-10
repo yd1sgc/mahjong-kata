@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type AppMode = 'static' | 'tedashi';
+export type AppMode = 'static' | 'tedashi' | 'tamenmati';
 
 interface HeaderProps {
   mode: AppMode;
@@ -37,6 +37,17 @@ export const Header: React.FC<HeaderProps> = ({ mode, onModeChange }) => {
             }`}
           >
             手出し読み
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange('tamenmati')}
+            className={`text-xs px-3 py-1 rounded-[3px] font-medium transition cursor-pointer ${
+              mode === 'tamenmati'
+                ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            多面待ち
           </button>
         </nav>
       </div>
